@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.14'",
@@ -8,7 +8,7 @@ resolution-markers = [
 
 [[package]]
 name = "anki"
-version = "26.9.3"
+version = "26.11"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "decorator" },
@@ -20,12 +20,12 @@ dependencies = [
     { name = "typing-extensions" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c9/fb/0c80b6973b9febcf1bd39a641b1c4f9810c39d9879272d7e0b92d78240af/anki-26.9.3-cp310-abi3-macosx_12_0_arm64.whl", hash = "sha256:99e7d706ff21c7feeb81b94c87e5539e91167fec8d4c5da387e17fe010df6062", size = 9204193, upload-time = "2026-09-23T15:19:48.42Z" },
-    { url = "https://files.pythonhosted.org/packages/70/32/25eed96b74a0e10359610dab3eb986b6f80a4db26b3364739813370767a3/anki-26.9.3-cp310-abi3-macosx_12_0_x86_64.whl", hash = "sha256:a55f3fe495e39aa208982b0bf5f08f0bab13f4a55f4003c7ef83fc3009f7f257", size = 9623325, upload-time = "2026-09-23T15:19:51.251Z" },
-    { url = "https://files.pythonhosted.org/packages/36/34/40c929f171cdc7d6d3d9c93e557ee63ba8b64cb99b8b7d102cc7eda88750/anki-26.9.3-cp310-abi3-manylinux_2_35_aarch64.whl", hash = "sha256:d994c996dcb5a619049291d829500f5bb0bbae5fe36058f1d43daadd59b5b804", size = 10508154, upload-time = "2026-09-23T15:19:53.832Z" },
-    { url = "https://files.pythonhosted.org/packages/e1/dc/585eee290ff22d3ea0a7067e16aa27bd9d1f4dbf8aee9397255eed8d3376/anki-26.9.3-cp310-abi3-manylinux_2_35_x86_64.whl", hash = "sha256:7b3dcb6c9e06e8087ed66bb70f35356e5c60686f51e3bde25f6328433072132f", size = 10797506, upload-time = "2026-09-23T15:19:56.03Z" },
-    { url = "https://files.pythonhosted.org/packages/a5/f6/b5488a1ff13079e3c95e0054c4339daebc29edfd90a673554c8cb3d9be89/anki-26.9.3-cp310-abi3-win_amd64.whl", hash = "sha256:0ef53cf0da16df057041e412aaad0bf049f036867bb5d8185add1de159099800", size = 9502126, upload-time = "2026-09-23T15:19:58.726Z" },
-    { url = "https://files.pythonhosted.org/packages/54/89/2c17441ba2a2840b32ee1070b86dd9d4b6885f4bee687e2bbcf2afc6cb45/anki-26.9.3-cp310-abi3-win_arm64.whl", hash = "sha256:7b4cb3b75154f44e603292eccb61af3725dca7f19d7b49d95be7fd0d599097a2", size = 8975900, upload-time = "2026-09-23T15:20:01.387Z" },
+    { url = "https://files.pythonhosted.org/packages/8e/91/415449eb201394ed7b2e70b39193cdaae6f89ec6116443e5a0c220e34ea8/anki-26.11-cp310-abi3-macosx_12_0_arm64.whl", hash = "sha256:c3024fe2eaad82f78b9b7be3a45e5784662d945355ba5ace26b7b73042a3b8e2", size = 9426912, upload-time = "2026-12-09T16:51:19.715Z" },
+    { url = "https://files.pythonhosted.org/packages/6a/23/9626a2f9dc840a1f5e931493de5d9cb3601dd62b6a1433328662a49ba616/anki-26.11-cp310-abi3-macosx_12_0_x86_64.whl", hash = "sha256:2c49e8972616063562da0530b6814d6bcab3638c52f703a3657eb51f2c480f1c", size = 9851245, upload-time = "2026-12-09T16:51:22.511Z" },
+    { url = "https://files.pythonhosted.org/packages/a2/5b/65d830eed42d3415ba09ed4669604ddd4acde09a4308043fc3b48e229614/anki-26.11-cp310-abi3-manylinux_2_35_aarch64.whl", hash = "sha256:a9be50115edc1a510dd2b7eab5bcbe9b1af0643a529e7c2b0b6b28a2620e183c", size = 10708088, upload-time = "2026-12-09T16:51:24.951Z" },
+    { url = "https://files.pythonhosted.org/packages/bf/1c/378143121dcaeb21f01a0ac2fce45ae2c32eecd0b6481103886fb4b8be02/anki-26.11-cp310-abi3-manylinux_2_35_x86_64.whl", hash = "sha256:5c6b7a26edb5bf0b3abf08ffa0272e193a3e11b963f714c8cdac4b9c28205a2b", size = 10986260, upload-time = "2026-12-09T16:51:27.681Z" },
+    { url = "https://files.pythonhosted.org/packages/5c/a7/3035abd7ee7f58ea38a91086ece81782eefd5b6055ecd9e4fd0f60e17d21/anki-26.11-cp310-abi3-win_amd64.whl", hash = "sha256:1402a97b61baa88669270193cfa9053b83699f5c4e86550014c955ebba1ae6fc", size = 9686606, upload-time = "2026-12-09T16:51:30.185Z" },
+    { url = "https://files.pythonhosted.org/packages/97/66/3f5d1dbff5d6c5d33aeae711ac9a3555e3199cc5efe1a7c8192fff11632b/anki-26.11-cp310-abi3-win_arm64.whl", hash = "sha256:ea09e7c261d8c1823db8fad5c939bd217d1b1a4bfa2643adc14876891ddad078", size = 9134329, upload-time = "2026-12-09T16:51:32.969Z" },
 ]
 
 [[package]]
@@ -48,7 +48,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "anki", specifier = "==26.9.3" },
+    { name = "anki", specifier = "==26.11" },
     { name = "lameenc", specifier = ">=1.8.4" },
     { name = "mcp", specifier = ">=2.1.1" },
     { name = "opentelemetry-exporter-otlp-proto-http", specifier = ">=1.30" },
