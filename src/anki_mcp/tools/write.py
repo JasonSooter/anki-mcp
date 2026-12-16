@@ -23,6 +23,7 @@ from anki.sync_pb2 import SyncCollectionResponse
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
+from .. import blank_rule
 from ..collection import CollectionWorker
 from ..config import Config
 from ..telemetry import (
@@ -549,6 +550,20 @@ def register_add_note(
         definition carries the meaning instead, which is how Wyner's own
         All-Purpose card works. abstract=True REQUIRES "Definition (DE)".
 
+        THE BLANKED SENTENCE. Card 2 shows "Example (blanked)" and asks for
+        "Word" to be typed exactly, so the blank (___) must hold "Word"
+        verbatim: putting "Word" into the blank must give "Example (DE)"
+        character for character. Nouns go in with their article, in a spot
+        where it has its dictionary form ("Frau Schulz ist ___ von Hans." for
+        "die Mutter", never "mit der ___"); verbs as the infinitive, separable
+        ones together ("Wir wollen die Wohnung ___." for "einrichten");
+        adjectives without an ending ("Das Wasser ist ___."); a lowercase word
+        never as the first word of a sentence. No form of the word may appear
+        anywhere else in the sentence ("Was trinkt sie?" gives "trinken" away).
+        With "Test Spelling" passed as "" only that last rule applies. A note
+        that breaks it is refused, with the reason -- rewrite the sentence,
+        not the word.
+
         By default a note whose first field duplicates an existing note of the
         same type is rejected; pass allow_duplicate=True to add it anyway.
 
@@ -598,6 +613,16 @@ def register_add_note(
         field_names = await worker.run(
             lambda col: col.models.field_names(resolve_notetype(col, note_type))
         )
+        # Checked here, before any audio is paid for, not in op(): a refused
+        # note must cost nothing. "Test Spelling" is judged as it will be
+        # stored, so the default below counts.
+        if blank_rule.applies_to(field_names):
+            effective = dict(fields)
+            if SPELLING_FIELD in field_names and SPELLING_FIELD not in effective:
+                effective[SPELLING_FIELD] = "y"
+            reason = blank_rule.check(effective)
+            if reason:
+                raise ToolError(blank_rule.refusal(reason))
         said = None
         pronunciation_note: str | None = None
         if AUDIO_FIELD in field_names and not (fields.get(AUDIO_FIELD) or "").strip():
@@ -964,6 +989,10 @@ def register(mcp: MCPServer, worker: CollectionWorker, config: Config) -> None:
         move when nothing depicts the word and the German definition should
         carry it alone.
 
+        An edit to "Word", "Example (DE)", "Example (blanked)" or "Test
+        Spelling" must leave the note following the blank rule described
+        under add_note, or it is refused before anything is written.
+
         `regenerate_audio` keeps the recordings in step with the text:
 
           None (default) -- re-record when this edit changes "Word" or
@@ -980,6 +1009,24 @@ def register(mcp: MCPServer, worker: CollectionWorker, config: Config) -> None:
                 "Nothing to update -- pass `fields`, `tags`, `deck`, "
                 "`image_url`, `regenerate_audio`, or a combination."
             )
+
+        # The blank rule, judged on the note as it will read after this edit.
+        # Only when the edit touches what the rule is about: 92 notes in the
+        # collection fail it by design (their Word holds a grammar hint such as
+        # "warten auf (+ Akk.)"), and retagging one or swapping its picture must
+        # still work. Checked before the image download and any recording.
+        if fields and set(fields) & set(blank_rule.FIELDS):
+            def current_fields(col: Collection) -> dict[str, str] | None:
+                note = col.get_note(note_id)
+                if not blank_rule.applies_to(note.keys()):
+                    return None
+                return dict(note.items())
+
+            current_note = await worker.run(current_fields)
+            if current_note is not None:
+                reason = blank_rule.check({**current_note, **fields})
+                if reason:
+                    raise ToolError(blank_rule.refusal(reason))
 
         new_image: bytes | None = None
         new_ext = ""
