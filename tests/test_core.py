@@ -2364,7 +2364,8 @@ def _stub_recording(write, calls):
 
 
 def test_add_note_refuses_a_broken_blank_before_paying_for_audio(tmp_path) -> None:
-    """The refusal must come before the recording: a refused note costs nothing."""
+    """The refusal must come before the image download and the recording: a
+    refused note costs nothing."""
     import asyncio
 
     from anki_mcp.tools import write
@@ -2373,6 +2374,9 @@ def test_add_note_refuses_a_broken_blank_before_paying_for_audio(tmp_path) -> No
     calls: list[str] = []
     original = write.fetch_pronunciation
     write.fetch_pronunciation = _stub_recording(write, calls)
+    downloads: list[str] = []
+    original_download = write.download
+    write.download = lambda url: downloads.append(url) or (b"\xff\xd8fake", ".jpg")
     base = {"Word": "fliegen", "Definition (DE)": "sich in der Luft bewegen",
             "English": "to fly<br>to move through the air<br>"}
 
@@ -2381,11 +2385,12 @@ def test_add_note_refuses_a_broken_blank_before_paying_for_audio(tmp_path) -> No
         with pytest.raises(Exception) as caught:
             await mcp.call_tool("add_note", {
                 "deck": "Default", "note_type": "Blank rule", "abstract": True,
+                "image_url": "https://example.invalid/plane.jpg",
                 "fields": {**base, "English": base["English"] + "The plane flies over the Alps.",
                            "Example (DE)": "Das Flugzeug fliegt über die Alpen.",
                            "Example (blanked)": "Das Flugzeug ___ über die Alpen."}})
         assert "blank rule" in str(caught.value)
-        assert calls == [] and await count() == 0
+        assert calls == [] and downloads == [] and await count() == 0
 
         await mcp.call_tool("add_note", {
             "deck": "Default", "note_type": "Blank rule", "abstract": True,
@@ -2398,6 +2403,7 @@ def test_add_note_refuses_a_broken_blank_before_paying_for_audio(tmp_path) -> No
         asyncio.run(scenario())
     finally:
         write.fetch_pronunciation = original
+        write.download = original_download
         worker.close()
 
 
