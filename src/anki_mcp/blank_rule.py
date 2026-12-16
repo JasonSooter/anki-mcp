@@ -131,7 +131,7 @@ def check(fields: dict[str, str]) -> str | None:
     example = plain(fields.get(EXAMPLE_FIELD))
     if not example and not blanked:
         return None
-    spelling = bool((fields.get(SPELLING_FIELD) or "").strip())
+    spelling = spelling_on(fields)
     reasons: list[str] = []
 
     if spelling:
@@ -172,18 +172,34 @@ def check(fields: dict[str, str]) -> str | None:
     return "; ".join(reasons) or None
 
 
+def spelling_on(fields: dict[str, str]) -> bool:
+    """Whether the full rule applies: "Test Spelling" is filled."""
+    return bool((fields.get(SPELLING_FIELD) or "").strip())
+
+
 def applies_to(field_names: list[str] | set[str]) -> bool:
     """Whether a note type has the fields this rule is about."""
     return {WORD_FIELD, EXAMPLE_FIELD, BLANKED_FIELD} <= set(field_names)
 
 
-def refusal(reason: str) -> str:
-    """The error a tool returns for a sentence that fails."""
-    return (
-        f"{BLANKED_FIELD!r} breaks the blank rule: {reason}. Card 2 asks for "
-        f"{WORD_FIELD!r} to be typed exactly, so with {SPELLING_FIELD!r} set the "
-        f"blank must hold {WORD_FIELD!r} verbatim (nouns with their article in the "
-        "nominative, verbs as the infinitive, adjectives without an ending), and "
-        "no form of the word may appear elsewhere in the sentence. Rewrite the "
-        "example rather than the word."
-    )
+def refusal(reason: str, spelling: bool = True) -> str:
+    """The error a tool returns for a sentence that fails.
+
+    `spelling` is whether "Test Spelling" is set: without it only the leak
+    and article checks apply, and the advice must not ask for more.
+    """
+    if spelling:
+        rule = (
+            f"Card 2 asks for {WORD_FIELD!r} to be typed exactly, so the blank "
+            f"must hold {WORD_FIELD!r} verbatim (nouns with their article in the "
+            "nominative, verbs as the infinitive, adjectives without an ending), "
+            "and no form of the word may appear elsewhere in the sentence."
+        )
+    else:
+        rule = (
+            f"With {SPELLING_FIELD!r} empty only one thing is required: nothing "
+            f"else in the sentence may give {WORD_FIELD!r} away -- no form of it, "
+            "and no article next to the blank when the word carries its own."
+        )
+    return (f"{BLANKED_FIELD!r} breaks the blank rule: {reason}. {rule} "
+            "Rewrite the example rather than the word.")

@@ -583,7 +583,8 @@ def register_add_note(
                 effective[SPELLING_FIELD] = "y"
             reason = blank_rule.check(effective)
             if reason:
-                raise ToolError(blank_rule.refusal(reason))
+                raise ToolError(blank_rule.refusal(
+                    reason, blank_rule.spelling_on(effective)))
 
         # Fetching happens off the collection thread: it is network-bound and
         # would otherwise block every other tool call for its duration.
@@ -1026,9 +1027,11 @@ def register(mcp: MCPServer, worker: CollectionWorker, config: Config) -> None:
 
             current_note = await worker.run(current_fields)
             if current_note is not None:
-                reason = blank_rule.check({**current_note, **fields})
+                merged = {**current_note, **fields}
+                reason = blank_rule.check(merged)
                 if reason:
-                    raise ToolError(blank_rule.refusal(reason))
+                    raise ToolError(blank_rule.refusal(
+                        reason, blank_rule.spelling_on(merged)))
 
         new_image: bytes | None = None
         new_ext = ""
@@ -1106,9 +1109,11 @@ def register(mcp: MCPServer, worker: CollectionWorker, config: Config) -> None:
             # one that fails.
             if (fields and set(fields) & set(blank_rule.FIELDS)
                     and blank_rule.applies_to(note.keys())):
-                reason = blank_rule.check({**dict(note.items()), **fields})
+                merged = {**dict(note.items()), **fields}
+                reason = blank_rule.check(merged)
                 if reason:
-                    raise ToolError(blank_rule.refusal(reason))
+                    raise ToolError(blank_rule.refusal(
+                        reason, blank_rule.spelling_on(merged)))
             previous_word = note["Word"] if "Word" in note.keys() else ""
 
             if fields:

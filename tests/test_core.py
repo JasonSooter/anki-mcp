@@ -2450,3 +2450,15 @@ def test_update_note_enforces_the_blank_rule_only_on_edits_that_touch_it(tmp_pat
     finally:
         write.fetch_pronunciation = original
         worker.close()
+
+
+def test_blank_rule_refusal_matches_the_spelling_mode() -> None:
+    """Without Test Spelling only the leak/article rule applies; the message
+    must not demand the full rule from a note that opted out of it."""
+    from anki_mcp.blank_rule import refusal
+
+    full = refusal("x", spelling=True)
+    light = refusal("x", spelling=False)
+    assert "verbatim" in full and "infinitive" in full
+    assert "verbatim" not in light and "infinitive" not in light
+    assert "give 'Word' away" in light
