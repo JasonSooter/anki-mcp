@@ -1098,6 +1098,15 @@ def register(mcp: MCPServer, worker: CollectionWorker, config: Config) -> None:
             # deck name returned an error on a note that had already been
             # changed.
             target = validate_update(col, note, fields, deck)
+            # Again, on the note as it is NOW: the early check above ran before
+            # the image and audio awaits, and another call may have changed a
+            # rule field since. Two edits that each pass alone can compose into
+            # one that fails.
+            if (fields and set(fields) & set(blank_rule.FIELDS)
+                    and blank_rule.applies_to(note.keys())):
+                reason = blank_rule.check({**dict(note.items()), **fields})
+                if reason:
+                    raise ToolError(blank_rule.refusal(reason))
             previous_word = note["Word"] if "Word" in note.keys() else ""
 
             if fields:
