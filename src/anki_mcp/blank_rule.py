@@ -79,9 +79,19 @@ def leak(word: str, blanked: str) -> str | None:
         if _fold(token) in _ARTICLES:
             continue
         stem = _stem(token)
+        whole = _fold(token)
         for other in rest:
-            if len(stem) <= 3:
-                hit = other == _fold(token)
+            if len(stem) <= 3 and stem == whole:
+                # A short word as such ("zu", "um", "ist"): only itself, or
+                # every sentence would leak.
+                hit = other == whole
+            elif len(stem) <= 3:
+                # A short stem cut from a longer word -- "Haus" -> "hau",
+                # "gehen" -> "geh". Its inflections ("Häuser", "geht") still
+                # give it away; a few letters past the stem is the guard
+                # against unrelated longer words.
+                hit = other == whole or (
+                    other.startswith(stem) and len(other) - len(stem) <= 3)
             else:
                 # An inflection (trinkt) or the word inside a compound
                 # (Wohnungstür) -- the latter only for stems long enough not

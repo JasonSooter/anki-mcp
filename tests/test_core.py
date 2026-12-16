@@ -2301,6 +2301,11 @@ def _blank_case(word, example, blanked, spelling="y"):
                  "Bitte stellt die Fahrräder weg, sie ___.", ""), False),
     # The empty blanked sentence the old nightly sweep tagged "ok".
     (_blank_case("das Wandern", "Beim Wandern trage ich eine Regenjacke.", ""), False),
+    # Short stems: "Haus" -> "hau", "gehen" -> "geh". Their inflections still leak.
+    (_blank_case("das Haus", "Das Haus ist alt. Die Häuser stehen hier.",
+                 "___ ist alt. Die Häuser stehen hier."), False),
+    (_blank_case("gehen", "Er geht gern. Wir wollen gehen.",
+                 "Er geht gern. Wir wollen ___."), False),
     # No example at all: nothing to check.
     ({"Word": "das Wandern", "Example (DE)": "", "Example (blanked)": "",
       "Test Spelling": "y"}, True),
