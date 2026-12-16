@@ -570,6 +570,21 @@ def register_add_note(
         The new note is saved locally straight away but is NOT pushed to
         AnkiWeb -- call sync_to_ankiweb when you want it on other devices.
         """
+        # The note type's fields first: one short hop that decides whether
+        # the blank rule applies. Checked before the image download and any
+        # recording, not in op(): a refused note must cost nothing.
+        # "Test Spelling" is judged as it will be stored, so its default counts.
+        field_names = await worker.run(
+            lambda col: col.models.field_names(resolve_notetype(col, note_type))
+        )
+        if blank_rule.applies_to(field_names):
+            effective = dict(fields)
+            if SPELLING_FIELD in field_names and SPELLING_FIELD not in effective:
+                effective[SPELLING_FIELD] = "y"
+            reason = blank_rule.check(effective)
+            if reason:
+                raise ToolError(blank_rule.refusal(reason))
+
         # Fetching happens off the collection thread: it is network-bound and
         # would otherwise block every other tool call for its duration.
         image_data: bytes | None = None
@@ -608,21 +623,8 @@ def register_add_note(
         # above. It makes several network calls and sleeps for rate-limit
         # backoff; doing that inside op() would hold the single collection
         # thread for its whole duration and stall every other tool call.
-        # Resolving the field names first costs one short hop, and avoids
-        # fetching audio for a note type that has nowhere to put it.
-        field_names = await worker.run(
-            lambda col: col.models.field_names(resolve_notetype(col, note_type))
-        )
-        # Checked here, before any audio is paid for, not in op(): a refused
-        # note must cost nothing. "Test Spelling" is judged as it will be
-        # stored, so the default below counts.
-        if blank_rule.applies_to(field_names):
-            effective = dict(fields)
-            if SPELLING_FIELD in field_names and SPELLING_FIELD not in effective:
-                effective[SPELLING_FIELD] = "y"
-            reason = blank_rule.check(effective)
-            if reason:
-                raise ToolError(blank_rule.refusal(reason))
+        # field_names was resolved up front (see the blank rule check), which
+        # also avoids fetching audio for a note type with nowhere to put it.
         said = None
         pronunciation_note: str | None = None
         if AUDIO_FIELD in field_names and not (fields.get(AUDIO_FIELD) or "").strip():
