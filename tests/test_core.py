@@ -2260,3 +2260,182 @@ def _gender_hits(cases):
 ])
 def test_gender_colour_matcher(text, in_forms, plural_tag, expected) -> None:
     assert _gender_hits([[text, in_forms, plural_tag]]) == [expected]
+
+
+# --- The blank rule (card 2 types Word into Example (blanked)) ---------------
+
+def _blank_case(word, example, blanked, spelling="y"):
+    return {"Word": word, "Example (DE)": f"{example} [sound:x.mp3]",
+            "Example (blanked)": blanked, "Test Spelling": spelling}
+
+
+@pytest.mark.parametrize("fields, passes", [
+    (_blank_case("die Mutter", "Frau Schulz ist die Mutter von Hans und Grete.",
+                 "Frau Schulz ist ___ von Hans und Grete."), True),
+    # The article left outside the blank: typing "die Mutter" would be wrong.
+    (_blank_case("die Mutter", "Frau Schulz ist die Mutter von Hans und Grete.",
+                 "Frau Schulz ist die ___ von Hans und Grete."), False),
+    (_blank_case("einrichten", "Wir wollen die Wohnung einrichten.",
+                 "Wir wollen die Wohnung ___."), True),
+    # A conjugated, split separable verb.
+    (_blank_case("einrichten", "Wir richten die Wohnung ein.",
+                 "Wir ___ die Wohnung ein."), False),
+    (_blank_case("kalt", "Das Wasser ist kalt.", "Das Wasser ist ___."), True),
+    # The ending outside the blank: it passes the swap test, so it needs its own check.
+    (_blank_case("kalt", "Das kalte Wasser.", "Das ___e Wasser."), False),
+    (_blank_case("trinken", "Was trinkt sie? Sie will Tee trinken.",
+                 "Was trinkt sie? Sie will Tee ___."), False),
+    # Lowercase Word as the first word of the sentence.
+    (_blank_case("trinken", "Trinken wir Tee.", "___ wir Tee."), False),
+    (_blank_case("Vielen Dank für Ihre Hilfe", "Vielen Dank für Ihre Hilfe mit dem Formular.",
+                 "____ mit dem Formular."), True),
+    # A plural with umlaut still gives the word away.
+    (_blank_case("die Mutter", "Die Mütter warten.", "Die Mütter warten ___."), False),
+    (_blank_case("aufstehen", "Ich muss früh aufstehen.", "Ich muss früh ___.", ""), True),
+    # Test Spelling empty: no swap test, but the article must not stand by the blank.
+    (_blank_case("der Tisch", "Ich decke den Tisch.", "Ich decke den ___.", ""), False),
+    # A split multi-word Word may take several blanks, but only verbatim.
+    (_blank_case("sich freuen auf", "Ich freue mich auf das Fest.",
+                 "Ich ___ mich ___ das Fest."), False),
+    (_blank_case("im Weg stehen", "Bitte stellt die Fahrräder weg, sie stehen im Weg.",
+                 "Bitte stellt die Fahrräder weg, sie ___.", ""), False),
+    # The empty blanked sentence the old nightly sweep tagged "ok".
+    (_blank_case("das Wandern", "Beim Wandern trage ich eine Regenjacke.", ""), False),
+    # No example at all: nothing to check.
+    ({"Word": "das Wandern", "Example (DE)": "", "Example (blanked)": "",
+      "Test Spelling": "y"}, True),
+])
+def test_blank_rule(fields, passes) -> None:
+    from anki_mcp.blank_rule import check
+
+    assert (check(fields) is None) == passes, check(fields)
+
+
+def _add_note_server(tmp_path):
+    """_test_server plus add_note, which register() leaves out on purpose."""
+    from mcp.server.mcpserver import MCPServer
+
+    from anki_mcp.collection import CollectionWorker
+    from anki_mcp.config import AuthMode, Config, Profile
+    from anki_mcp.tools import write
+
+    config = Config(
+        collection_path=tmp_path / "c.anki2", state_dir=tmp_path,
+        profile=Profile.FULL, auth_mode=AuthMode.BEARER, bearer_token="t",
+        login_password=None, totp_secret=None, host="127.0.0.1", port=1,
+        public_url="http://x", environment="test", image_provider="none",
+        google_cse_key=None, google_cse_engine_id=None, pixabay_key=None,
+        tts_key=None, tts_voice="v", tts_provider="none", prefer_tts=False,
+        ankiweb_username=None, ankiweb_password=None, ankiweb_endpoint=None,
+    )
+    worker = CollectionWorker(config.collection_path)
+    worker.open()
+    mcp = MCPServer(name="test")
+    write.register(mcp, worker, config)
+    write.register_add_note(mcp, worker, config)
+
+    def seed(col):
+        models = col.models
+        notetype = models.new("Blank rule")
+        for name in ("Word", "Definition (DE)", "Example (DE)", "Example (blanked)",
+                     "English", "Test Spelling"):
+            models.add_field(notetype, models.new_field(name))
+        template = models.new_template("Card 2")
+        template["qfmt"], template["afmt"] = "{{Example (blanked)}}", "{{Word}}"
+        models.add_template(notetype, template)
+        models.add(notetype)
+
+    worker.run_sync(seed)
+    return mcp, worker
+
+
+def _stub_recording(write, calls):
+    from anki_mcp.pronunciation import Pronunciation
+
+    def fake(text, **kwargs):
+        calls.append(text)
+        return Pronunciation(ipa=None, audio=b"ID3fake", audio_ext=".mp3", source="stub")
+    return fake
+
+
+def test_add_note_refuses_a_broken_blank_before_paying_for_audio(tmp_path) -> None:
+    """The refusal must come before the recording: a refused note costs nothing."""
+    import asyncio
+
+    from anki_mcp.tools import write
+
+    mcp, worker = _add_note_server(tmp_path)
+    calls: list[str] = []
+    original = write.fetch_pronunciation
+    write.fetch_pronunciation = _stub_recording(write, calls)
+    base = {"Word": "fliegen", "Definition (DE)": "sich in der Luft bewegen",
+            "English": "to fly<br>to move through the air<br>"}
+
+    async def scenario():
+        count = lambda: worker.run(lambda col: col.note_count())
+        with pytest.raises(Exception) as caught:
+            await mcp.call_tool("add_note", {
+                "deck": "Default", "note_type": "Blank rule", "abstract": True,
+                "fields": {**base, "English": base["English"] + "The plane flies over the Alps.",
+                           "Example (DE)": "Das Flugzeug fliegt über die Alpen.",
+                           "Example (blanked)": "Das Flugzeug ___ über die Alpen."}})
+        assert "blank rule" in str(caught.value)
+        assert calls == [] and await count() == 0
+
+        await mcp.call_tool("add_note", {
+            "deck": "Default", "note_type": "Blank rule", "abstract": True,
+            "fields": {**base, "English": base["English"] + "The plane can fly over the Alps.",
+                       "Example (DE)": "Das Flugzeug kann über die Alpen fliegen.",
+                       "Example (blanked)": "Das Flugzeug kann über die Alpen ___."}})
+        assert await count() == 1
+
+    try:
+        asyncio.run(scenario())
+    finally:
+        write.fetch_pronunciation = original
+        worker.close()
+
+
+def test_update_note_enforces_the_blank_rule_only_on_edits_that_touch_it(tmp_path) -> None:
+    """A note that fails by design (its Word holds a grammar hint) must stay
+    editable for tags; an edit to its sentence must pass the rule."""
+    import asyncio
+
+    from anki_mcp.tools import write
+
+    mcp, worker = _add_note_server(tmp_path)
+    calls: list[str] = []
+    original = write.fetch_pronunciation
+    write.fetch_pronunciation = _stub_recording(write, calls)
+
+    def seed(col):
+        note = col.new_note(col.models.by_name("Blank rule"))
+        note["Word"] = "warten auf (+ Akk.)"
+        note["Example (DE)"] = "Ich warte auf den Bus."
+        note["Example (blanked)"] = "Ich ___ den Bus."
+        note["Test Spelling"] = "y"
+        col.add_note(note, col.decks.id("Default"))
+        return note.id
+
+    async def scenario():
+        note_id = await worker.run(seed)
+        await mcp.call_tool("update_note", {"note_id": note_id, "tags": ["blankfix::review"]})
+
+        with pytest.raises(Exception) as caught:
+            await mcp.call_tool("update_note", {"note_id": note_id, "fields": {
+                "Example (DE)": "Ich warte auf den Bus.", "Example (blanked)": "Ich warte ___."}})
+        assert "blank rule" in str(caught.value)
+        assert calls == []
+        stored = await worker.run(lambda col: col.get_note(note_id)["Example (blanked)"])
+        assert stored == "Ich ___ den Bus."
+
+        # Fixing the Word along with the sentence is accepted.
+        await mcp.call_tool("update_note", {"note_id": note_id, "fields": {
+            "Word": "warten", "Example (DE)": "Ich muss auf den Bus warten.",
+            "Example (blanked)": "Ich muss auf den Bus ___."}})
+
+    try:
+        asyncio.run(scenario())
+    finally:
+        write.fetch_pronunciation = original
+        worker.close()

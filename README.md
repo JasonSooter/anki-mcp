@@ -121,7 +121,7 @@ Writes:
 |---|---|
 | `create_deck` | Create a deck (idempotent; `::` nests) ([Decks](#decks)) |
 | `delete_deck` | Delete a deck; refuses to destroy cards unless told ([Decks](#decks)) |
-| `add_note` | Add a note to a deck (rejects duplicates, and refuses one it can't illustrate) |
+| `add_note` | Add a note to a deck (rejects duplicates, refuses one it can't illustrate, and one whose blanked example breaks the blank rule) |
 | `update_note` | Edit fields and tags, move the note to another deck, replace the picture via `image_url`, or re-record the audio ([Moving a note](#moving-a-note)) |
 | `delete_notes` | Delete every note matching a search; count and selection must match ([Deleting notes](#deleting-notes)) |
 | `sync_to_ankiweb` | Push to AnkiWeb — explicit, never automatic |
