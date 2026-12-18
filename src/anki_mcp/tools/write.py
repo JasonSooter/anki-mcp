@@ -136,6 +136,21 @@ def spoken_text(value: str | None) -> str:
     return re.sub(r"<[^>]+>", "", text).strip()
 
 
+def keep_sound_tags(stored: str, new: str) -> str:
+    """`new`, with `stored`'s [sound:] tags kept when only the tags differ.
+
+    update_note compares spoken text, so a caller who sends "Example (DE)"
+    back with the same wording but without its [sound:] tag triggers no
+    re-recording. Writing that value as-is dropped the tag and left the
+    sentence with no audio. A changed wording, or a value that brings its
+    own tag, is taken as given.
+    """
+    if "[sound:" in new or spoken_text(stored) != spoken_text(new):
+        return new
+    tags = re.findall(r"\[sound:[^\]]*\]", stored)
+    return f"{new.strip()} {' '.join(tags)}".strip() if tags else new
+
+
 def ipa_after_rerecording(
     current_ipa: str, fetched_ipa: str | None, word_changed: bool, caller_set_ipa: bool,
 ) -> str:
@@ -1118,6 +1133,12 @@ def register(mcp: MCPServer, worker: CollectionWorker, config: Config) -> None:
 
             if fields:
                 for field_name, value in fields.items():
+                    if field_name == EXAMPLE_FIELD and example_said is None:
+                        # Nothing was re-recorded, so the stored recording
+                        # still matches whenever the wording is unchanged; a
+                        # caller resending the sentence without its tag must
+                        # not silently strip the audio.
+                        value = keep_sound_tags(note[field_name], value)
                     note[field_name] = value
                 changed.extend(sorted(fields))
 
