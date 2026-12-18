@@ -2462,3 +2462,51 @@ def test_blank_rule_refusal_matches_the_spelling_mode() -> None:
     assert "verbatim" in full and "infinitive" in full
     assert "verbatim" not in light and "infinitive" not in light
     assert "give 'Word' away" in light
+
+
+def test_resending_an_unchanged_example_keeps_its_audio(tmp_path) -> None:
+    """Sending "Example (DE)" back with the same words but no [sound:] tag
+    used to strip the tag: the spoken text had not changed, so nothing was
+    re-recorded, and the plain value overwrote the field."""
+    import asyncio
+
+    from anki_mcp.tools import write
+
+    mcp, worker = _add_note_server(tmp_path)
+    calls: list[str] = []
+    original = write.fetch_pronunciation
+    write.fetch_pronunciation = _stub_recording(write, calls)
+
+    def seed(col):
+        note = col.new_note(col.models.by_name("Blank rule"))
+        note["Word"] = "gehen"
+        note["Example (DE)"] = "Wir wollen gehen. [sound:gehen-beispiel.mp3]"
+        note["Example (blanked)"] = "Wir wollen ___."
+        note["Test Spelling"] = "y"
+        col.add_note(note, col.decks.id("Default"))
+        return note.id
+
+    async def scenario():
+        note_id = await worker.run(seed)
+        example = lambda: worker.run(lambda col: col.get_note(note_id)["Example (DE)"])
+
+        for regenerate in (None, False):
+            await mcp.call_tool("update_note", {
+                "note_id": note_id, "fields": {"Example (DE)": "Wir wollen gehen."},
+                "regenerate_audio": regenerate})
+            assert await example() == "Wir wollen gehen. [sound:gehen-beispiel.mp3]"
+        assert calls == []
+
+        # A changed sentence is still re-recorded, and the old tag replaced.
+        await mcp.call_tool("update_note", {"note_id": note_id, "fields": {
+            "Example (DE)": "Morgen wollen wir gehen.",
+            "Example (blanked)": "Morgen wollen wir ___."}})
+        stored = await example()
+        assert stored.startswith("Morgen wollen wir gehen. [sound:")
+        assert "[sound:gehen-beispiel.mp3]" not in stored
+
+    try:
+        asyncio.run(scenario())
+    finally:
+        write.fetch_pronunciation = original
+        worker.close()
