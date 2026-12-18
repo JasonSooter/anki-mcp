@@ -2510,3 +2510,40 @@ def test_resending_an_unchanged_example_keeps_its_audio(tmp_path) -> None:
     finally:
         write.fetch_pronunciation = original
         worker.close()
+
+
+def test_a_rerecording_that_returns_no_audio_keeps_the_old_tag(tmp_path) -> None:
+    """regenerate_audio=True can come back with IPA but no audio (the
+    fallback). The unchanged sentence must keep its existing recording."""
+    import asyncio
+
+    from anki_mcp.pronunciation import Pronunciation
+    from anki_mcp.tools import write
+
+    mcp, worker = _add_note_server(tmp_path)
+    original = write.fetch_pronunciation
+    write.fetch_pronunciation = lambda text, **kw: Pronunciation(
+        ipa="ˈɡeːən", audio=None, audio_ext="", source="ipa only")
+
+    def seed(col):
+        note = col.new_note(col.models.by_name("Blank rule"))
+        note["Word"] = "gehen"
+        note["Example (DE)"] = "Wir wollen gehen. [sound:gehen-beispiel.mp3]"
+        note["Example (blanked)"] = "Wir wollen ___."
+        note["Test Spelling"] = "y"
+        col.add_note(note, col.decks.id("Default"))
+        return note.id
+
+    async def scenario():
+        note_id = await worker.run(seed)
+        await mcp.call_tool("update_note", {
+            "note_id": note_id, "fields": {"Example (DE)": "Wir wollen gehen."},
+            "regenerate_audio": True})
+        stored = await worker.run(lambda col: col.get_note(note_id)["Example (DE)"])
+        assert stored == "Wir wollen gehen. [sound:gehen-beispiel.mp3]"
+
+    try:
+        asyncio.run(scenario())
+    finally:
+        write.fetch_pronunciation = original
+        worker.close()

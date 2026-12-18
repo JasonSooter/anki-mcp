@@ -1133,11 +1133,14 @@ def register(mcp: MCPServer, worker: CollectionWorker, config: Config) -> None:
 
             if fields:
                 for field_name, value in fields.items():
-                    if field_name == EXAMPLE_FIELD and example_said is None:
-                        # Nothing was re-recorded, so the stored recording
-                        # still matches whenever the wording is unchanged; a
-                        # caller resending the sentence without its tag must
-                        # not silently strip the audio.
+                    if field_name == EXAMPLE_FIELD and not (
+                            example_said is not None and example_said.audio):
+                        # No new recording will be stored -- none was asked
+                        # for, or the fetch came back without audio (the
+                        # IPA-only fallback) -- so the stored one still
+                        # matches whenever the wording is unchanged; a caller
+                        # resending the sentence without its tag must not
+                        # silently strip the audio.
                         value = keep_sound_tags(note[field_name], value)
                     note[field_name] = value
                 changed.extend(sorted(fields))
