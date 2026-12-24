@@ -65,4 +65,4 @@ None set. *(superseded: T-012, the Anki 26.11 rollout, finished 2026-12-24.)*
 
 ## 🗓️ Time-bound checks
 
-- First weekly no-cache build: not before Monday 2026-12-28 05:00 UTC. `gh run list --event schedule --limit 1`; expect success with `publish` skipped.
+- First weekly no-cache build: scheduled for Monday 2026-12-28 04:17 UTC; GitHub may start it late. Check from 05:00 UTC: `gh run list --event schedule --limit 1`; expect success with `publish` skipped.
