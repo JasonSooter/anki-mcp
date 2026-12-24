@@ -9,13 +9,13 @@ Started 2026-11-01 with tasks moved from the
 deploys this server; each row names its old ID there. Code work for this server is tracked
 here; hosting it (compose, Tailscale, secrets on the box) stays in home-media-server.
 
-**Next ID: T-012**
+**Next ID: T-015**
 
 ---
 
 ## 🎯 Priority
 
-None set (2026-12-18). home-media-server#227 (T-011 fix) is deployed and verified, and the blank-fix leftovers are deleted (T-010). Pick from the register.
+None set. *(superseded: T-012, the Anki 26.11 rollout, finished 2026-12-24.)*
 
 ---
 
@@ -34,6 +34,9 @@ None set (2026-12-18). home-media-server#227 (T-011 fix) is deployed and verifie
 | T-009 | done | 33 `blankfix::review` notes left (was 92) | 2026-12-16: 59 done and synced (55 with a bracketed hint in Word, 4 whose only problem was the sentence). Left: 9 attributive-only adjectives, 21 placeholders/pairs/lists/fixed word order (some should be split into two notes), 3 that would duplicate an existing Word once the bracket goes (`abschließen`, `anlegen`, `einrichten`: merge or keep). *(superseded: the original 92-note scope below.)* **Owner: Jason.** Search `tag:blankfix::review`. Word carries grammar hints/placeholders/slashes (`warten auf (+ Akk.)`, `Wo ist …?`, `der/die Erwachsene`), attributive-only adjectives (`jeweilig`, `bisherig`…), or unnatural fixed order (`aufpassen auf`), so no sentence can pass the swap test. Moving the hint into `Forms` makes most fixable; then rewrite the example and retag. List with reasons: `~/anki-blankfix/blankfix_review_notes.csv` (local, not in repo). 2026-12-18: the remaining 33 are done and synced (9 adjectives became phrases, e.g. `die umliegenden Stationen`; 7 sentence-only; 9 Words tidied; 4 pairs split and 1 list split into new notes: der Herausgeber, die Nummer, östlich, darauf, der siebte, der achte; 3 duplicates became collocations like `ein Konto einrichten`). Zero `blankfix::review` notes left. Originals and edits: `~/anki-blankfix/*round2*` (local). |
 | T-010 | done | Delete blank-fix leftovers on the box | `~/blankfix-job/` (job script, plan, log, and a collection snapshot in `live/`) on the server; backups under the data dir's `backups/2026-12-14-pre-blankfix/` (keep until Jason is satisfied; the `window2` file may lack WAL writes, see traps). Ask before deleting. 2026-12-18: Jason approved; deleted `~/blankfix-job/` (14 MB) and `~/env-backups/anki/2026-12-14-pre-blankfix/` (15 MB; the backups were there, not under the data dir). |
 | T-011 | done | `update_note` drops the sentence audio when the same sentence is resent | Found 2026-12-16. Sending `Example (DE)` with unchanged wording but without its `[sound:]` tag stores the plain text: `spoken_text` sees no change, so nothing is re-recorded and the existing tag is lost. Expected: keep the old tag when the spoken text is unchanged. Repair for an affected note: `regenerate_audio=True`. Needs a test through the real tool. 2026-12-18: fixed on branch `JasonSooter/keep-example-audio` (`keep_sound_tags`), test proven to fail without it. 2026-12-18: merged as anki-mcp#24 (`2122d27`, incl. the IPA-only fallback case from Copilot). Ship PR home-media-server#227 bumps the digest to `sha256:41a5b706…`; merged 2026-12-18 09:53 CET; deployed 09:57 CET by the auto-deployer (`9eef056`). Verified: box `anki-mcp` revision `2122d27`, healthy, `/healthz` ok, connector `search_notes` answers. |
+| T-012 | done | Finish the Anki 26.11 rollout | #18 merged 2026-12-24 (`4c9986d`), image published. **Not live as of 2026-12-24 15:00:** the server still runs 26.9.3 until the image digest in home-media-server is bumped (Renovate opens it, or do it by hand). Backup taken before the merge and verified; the published 26.11 image opened a copy of it with schema 18 and no schema change. **Next:** (1) wait for or open the digest bump; (2) check the server is healthy on 26.11 and the counts are at least 6,460 notes / 12,876 cards; (3) `sync_to_ankiweb` (Jason asked for this on 2026-12-24); (4) Jason syncs the phone and confirms a normal sync. If a full sync is demanded anywhere, stop and ask Jason. 2026-12-24: done. home-media-server#229 deployed 15:08 CET; live on 26.11, healthy, 6,460 notes / 12,876 cards; `sync_to_ankiweb` completed without a full sync, and Jason confirmed the phone synced normally. |
+| T-013 | done | CI starts and tests the image before publishing | 2026-12-24, in anki-mcp (#14, #26), obsidian-mcp (#26) and ynab-mcp (#13). `scripts/smoke_image.py` drives the running image; the tests also run inside it; only the `publish` job has a write token; weekly no-cache build (Mondays). Ruleset "main: CI must pass" in all three repos requires `test` and `image`, with admin bypass. Known gaps: arm64 is built but not run; anki-mcp's smoke test uses bearer auth, while production uses OAuth (obsidian and ynab test the OAuth login). |
+| T-014 | done | Restore telemetry after opentelemetry 1.46 | Found 2026-12-24 after deploying `4c9986d`: opentelemetry-sdk 1.46 removed `LoggingHandler`, so anki-mcp and obsidian-mcp run without log export, and the AnkiWeb sync alerts cannot fire (their noDataState is OK). ynab-mcp has no exporter, so it is not affected. Fix PRs, one per repo, on branch `JasonSooter/fix-otel-logging-handler`. **Next:** merge both, ship the new digests in home-media-server, then check for "telemetry enabled" in both logs and new records in Loki. 2026-12-24: done. Merged as anki-mcp#27 (`889bf79`) and obsidian-mcp#27 (`7a0fe63`), deployed 16:54 CET by home-media-server#232; both log "telemetry enabled", and new records from both are in Loki. |
 
 ---
 
@@ -43,6 +46,8 @@ None set (2026-12-18). home-media-server#227 (T-011 fix) is deployed and verifie
 - Handoff store: only `TASKS.md` is committed (public repo); `HANDOFF-*.md` and `NEXT-SESSION-PROMPT.md` stay local and untracked. Decided 2026-12-16.
 - The running server holds an exclusive lock: even a read-only sqlite open of `collection.anki2` fails while it runs. Offline work needs the container stopped. Verified 2026-12-14.
 - In oauth mode a script cannot call the HTTP server without a login; instead stop the container and run a one-off `compose run --entrypoint python` that calls `server.build(config, worker, verifier)` and `mcp.call_tool(...)`. Verified 2026-12-15.
+- `image` and `test` are required check names in the `main` rulesets of all three MCP repos: renaming those jobs blocks every merge. Set 2026-12-24.
+- Committing to a Renovate branch stops Renovate updating it. To rebase one, tick the rebase checkbox in the PR body instead. 2026-12-24.
 
 ---
 
@@ -52,9 +57,12 @@ None set (2026-12-18). home-media-server#227 (T-011 fix) is deployed and verifie
 - **Wrong:** a "green" leak/blank check from another agent means the note is fine. **Actually:** the deleted nightly task tagged `ok` on notes with an EMPTY `Example (blanked)`. Re-check with code.
 - **Wrong:** a helper agent given exact JSON copies it exactly. **Actually:** sonnet helpers retyped IPA/Forms and corrupted 4 of 89 notes (IPA stress marks, `einste`→`inste`, a dropped English line) and resent lines, which hit T-011. Always diff the server's returned fields against the plan afterwards (method in HANDOFF-2026-12-18-0931).
 - **Wrong:** re-recording ~1,400 notes takes 1.5–4 h. **Actually:** ~13 h; every `fetch_pronunciation` hits the throttled Wiktionary IPA lookup first.
+- **Wrong:** a green `image` check with every layer CACHED means nothing was tested. **Actually:** cached layers are keyed on their inputs; the real gap was that CI never started the image (fixed, T-013). Only the weekly no-cache build catches breakage from outside the repo.
+- **Wrong:** Copilot's high-severity findings can be taken at face value. **Actually:** on 2026-12-24 two of four claimed the smoke test could not pass when it already had. Check against the CI run first.
+- **Wrong:** "opentelemetry packages missing" in the log means a package is missing. **Actually:** the import guard hid a removed class (T-014). Green CI did not catch it either; `tests/test_telemetry.py` now checks a real export.
 
 ---
 
 ## 🗓️ Time-bound checks
 
-- None.
+- First weekly no-cache build: not before Monday 2026-12-28 05:00 UTC. `gh run list --event schedule --limit 1`; expect success with `publish` skipped.
