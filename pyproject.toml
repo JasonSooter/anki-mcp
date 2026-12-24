@@ -13,8 +13,10 @@ dependencies = [
     "uvicorn>=0.34",
     # Telemetry ships over OTLP (e.g. to Grafana Cloud). Optional at runtime: with no
     # OTEL_EXPORTER_OTLP_ENDPOINT the server logs to stdout and serves normally.
-    "opentelemetry-sdk>=1.30",
-    "opentelemetry-exporter-otlp-proto-http>=1.30",
+    "opentelemetry-sdk>=1.46",
+    "opentelemetry-exporter-otlp-proto-http>=1.46",
+    # The stdlib logging handler, which opentelemetry-sdk 1.46 removed.
+    "opentelemetry-instrumentation-logging>=0.67b2",
     # MP3 encoding for word audio, which is cut from raw PCM (see audio.py).
     # A wheel with LAME built in: no ffmpeg or apt packages in the image.
     "lameenc>=1.8.4",
