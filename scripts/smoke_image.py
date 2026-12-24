@@ -99,8 +99,9 @@ def main():
             },
             token,
         )
-        result = reply.get("result", {})
-        check(result.get("isError") is False, f"{name} succeeds")
+        result = reply.get("result")
+        # isError is optional in MCP; leaving it out means success.
+        check(result is not None and not result.get("isError"), f"{name} succeeds")
         return json.dumps(result)
 
     call(3, "create_deck", {"name": DECK})
